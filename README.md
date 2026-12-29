@@ -1,5 +1,5 @@
 # HUARGO
-Super asistente para ARK · por Kalebra
+Super asistente para ARK · por Kalebra · en pruebas (beta)
 
 Aquí están las actualizaciones de la app de Android. La app las baja sola: al abrirla, si hay versión nueva, sale el botón «Actualizar».
 
