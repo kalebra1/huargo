@@ -131,7 +131,7 @@ Poner-Icono
 function Huella($f) { $h = [Security.Cryptography.SHA256]::Create(); $s = [IO.File]::OpenRead($f); try { return ([BitConverter]::ToString($h.ComputeHash($s)) -replace '-', '').ToLower() } finally { $s.Close() } }
 function Actualizar-Internet {
   $web = 'https://raw.githubusercontent.com/kalebra1/huargo/main/app/'; if ($env:HUARGO_WEB) { $web = $env:HUARGO_WEB }
-  $tmp = Join-Path $D '_nueva'
+  $tmp = Join-Path $D '_nueva'; $av = Join-Path $D 'bajando.js'
   try {
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
     $c = New-Object Net.WebClient; $t = [DateTime]::Now.Ticks
@@ -146,12 +146,17 @@ function Actualizar-Internet {
     if ($n -le $y) { return }
     if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Recurse -Force }
     New-Item -ItemType Directory -Path $tmp -Force | Out-Null
-    $poner = @()
+    $poner = @(); $faltan = @()
     foreach ($x in $lin[1..($lin.Count - 1)]) {
       $p = $x.Trim() -split ' ', 3; if ($p.Count -lt 3) { continue }
       $r = $p[2]; if ($r -eq 'propietario.js') { continue }; if ($r.Contains('..') -or $r.Contains(':')) { throw 'ruta' }
       $a = switch ($r) { 'index.html' { 'AyudanteARK.html' } 'pc/Abrir.ps1' { 'Abrir.ps1' } 'pc/HUARGO.ico' { 'AyudanteARK.ico' } default { $r } }
-      $f = Join-Path $D $a; if ((Test-Path -LiteralPath $f) -and (Huella $f) -eq $p[0]) { continue }
+      $f = Join-Path $D $a; if ((Test-Path -LiteralPath $f) -and (Huella $f) -eq $p[0]) { continue }; $faltan += ,@($p[0], $r, $a)
+    }
+    foreach ($q in $faltan) {
+      $p = @($q[0]); $r = $q[1]; $a = $q[2]
+      # la ventana abierta lee esto para avisar de que se esta bajando
+      try { [IO.File]::WriteAllText($av, ('window.KR_BAJA=[{0},{1},{2}];' -f $poner.Count, $faltan.Count, [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds())) } catch {}
       $o = Join-Path $tmp $a; New-Item -ItemType Directory -Force -Path (Split-Path -Parent $o) | Out-Null
       if ($r -eq 'index.html') {
         $c.DownloadFile($web + $r + '.gz?h=' + $p[0], $o + '.gz'); $e = [IO.File]::OpenRead($o + '.gz'); $s = [IO.File]::Create($o); $u = New-Object IO.Compression.GZipStream($e, [IO.Compression.CompressionMode]::Decompress)
@@ -170,7 +175,7 @@ function Actualizar-Internet {
     Get-ChildItem -LiteralPath $D -Filter 'musica*.js' -File | Remove-Item -Force -ErrorAction SilentlyContinue
     Nota ('Actualizado por internet: ' + $poner.Count + ' archivos')
   } catch { Nota ('Actualizacion: ' + $_.Exception.Message) }
-  finally { if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue } }
+  finally { Remove-Item -LiteralPath $av -Force -ErrorAction SilentlyContinue; if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue } }
 }
 if ($env:AYUDANTE_PRUEBA) { if ($env:HUARGO_WEB) { Actualizar-Internet }; exit }
 Add-Type -TypeDefinition @"
