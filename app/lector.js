@@ -37,11 +37,11 @@ const paso=ys=>{/* separación entre filas */let best=null;for(let i=0;i<ys.leng
 const KEYS={0:"hp",1:"st",2:"to",3:"fo",4:"we",5:"ox",6:"cr",7:"me",8:"sp"};const PCT={6:1,7:1,8:1};
 /* junta varias lecturas del nombre. Los nombres por trozos (M-V28/E30/P38…) se votan trozo a trozo */
 const cifra=t=>t.replace(/B8|8B/g,"8").replace(/A4|4A|4&|&4/g,"4").replace(/[B&]/g,"8").replace(/A/g,"4").replace(/[Ss]/g,"5").replace(/[OoQ]/g,"0").replace(/[Il|!]/g,"1").replace(/[Zz]/g,"2").replace(/\D/g,"");
-const nombre=L=>{const E=L.filter(([t])=>(t.match(/\//g)||[]).length>=2);
- if(E.length){const slot={},ord={},pre={};for(const[t,c]of E){let z=t.replace(/\s+[-–—].*$/,"").replace(/^([A-Za-z]{1,3})\s*-\s*(?=[A-Z]\S*\/)/,(m,p)=>{pre[p]=(pre[p]||0)+c;return""});const K=z.split("/").map(x=>x.trim().split(/\s+/)[0]);
-   K.forEach((k,i)=>{const m=k.match(/^([A-Z])(.{1,4})$/);if(!m)return;const v=cifra(m[2]);if(!v||v.length>3)return;const cort=i==K.length-1&&v.length<2;const o=slot[m[1]]=slot[m[1]]||{};o[v]=(o[v]||0)+c*(cort?.2:1);const p=ord[m[1]]=ord[m[1]]||{w:0,s:0};p.w+=c;p.s+=c*(K.length-i)})}
+const nombre=(L,ve=new Set)=>{const E=L.filter(([t])=>(t.match(/\//g)||[]).length>=2);
+ if(E.length){const slot={},ord={},pre={};for(const[t,c0]of E){let z=t.replace(/\s+[-–—].*$/,"").replace(/^([A-Za-z]{1,3})\s*-\s*(?=[A-Z]\S*\/)/,(m,p)=>{pre[p]=(pre[p]||0)+c0;return""});const K=z.split("/").map(x=>x.trim().split(/\s+/)[0]);
+   K.forEach((k,i)=>{let c=c0;const m=k.replace(/^C[0OQ](?=\d\d)/,'CO').match(/^(CO|[A-Z])(.{1,4})$/);if(!m)return;let v=cifra(m[2]);if(!v||v.length>4)return;if(+v>255){/* un punto no pasa de 255: le sobra una cifra repetida (558 → 58) */const q=[...v].map((_,j)=>v.slice(0,j)+v.slice(j+1)).filter(z=>+z<=255);v=q.find(z=>ve.has(+z))||q.find((z,j)=>v[j]==v[j+1]||v[j]==v[j-1]);if(!v)return}if(ve.has(+v))c*=1.4;const cort=i==K.length-1&&v.length<2;const o=slot[m[1]]=slot[m[1]]||{};o[v]=(o[v]||0)+c*(cort?.2:1);const p=ord[m[1]]=ord[m[1]]||{w:0,s:0};p.w+=c;p.s+=c*(K.length-i)})}
   /* orden: el de la lectura con más trozos */
-  const tot=E.reduce((p,[,c])=>p+c,0);let bo=[];for(const[t]of E){const o=t.replace(/^([A-Za-z]{1,3})\s*-\s*(?=[A-Z])/,"").split("/").map(x=>(x.trim().match(/^([A-Z])\S/)||[])[1]).filter(x=>x&&slot[x]);if(o.length>bo.length&&new Set(o).size==o.length)bo=o}
+  const tot=E.reduce((p,[,c])=>p+c,0);let bo=[];for(const[t]of E){const o=t.replace(/^([A-Za-z]{1,3})\s*-\s*(?=[A-Z])/,"").split("/").map(x=>(x.trim().replace(/^C[0OQ](?=\d\d)/,'CO').match(/^(CO|[A-Z])\S/)||[])[1]).filter(x=>x&&slot[x]);if(o.length>bo.length&&new Set(o).size==o.length)bo=o}
   const top=o=>Object.entries(o).sort((a,b)=>b[1]-a[1])[0];
   if(bo.length>=2){const pr=Object.keys(pre).length?top(pre)[0]+"-":"";return pr+bo.filter(k=>ord[k].w>=tot*.12).map(k=>k+top(slot[k])[0]).join("/")}}
  const nz=t=>t.toLowerCase().replace(/\s+/g,"");const R=L.map(([t,c])=>[t,(c+L.reduce((p,[u,d])=>u!=t&&nz(u).length>2&&nz(t).includes(nz(u))?p+d*.7:p,0))*Math.sqrt(Math.min(t.length,16)/6)]).sort((a,b)=>b[1]-a[1]);
@@ -71,6 +71,19 @@ const leer1=async(blob,colores,iconos)=>{const bm=await createImageBitmap(blob);
   for(const z of [wh,dk,lt])for(const ps of [8,7])add((await ocr(pad(z,20),ps,"0123456789")).text.replace(/\D/g,""),1);
   let best=null;Object.entries(cand).forEach(([id,n])=>{const c=colores.find(k=>k[0]==id);const d=c?dist(rgb(c[2]),md):90;const sc=n-d/12;if(!best||sc>best.sc)best={id,sc,d}});
   let nn=null;colores.forEach(c=>{const d=dist(rgb(c[2]),md);if(!nn||d<nn.d)nn={id:String(c[0]),d}});
+  /* número blanco sobre color claro: casi no se ve. Se lee su sombra y se elige solo entre los colores que son así de verdad */
+  const cer=colores.filter(c=>dist(rgb(c[2]),md)<9).map(c=>String(c[0])),mal=!best||best.d>=40||mn(...md)>242&&!(best.n>=3&&cer.includes(best.id));
+  if(mal&&cer.length>1){const V={};for(const S of [90,140,220]){const q=at(-.55+(i-2.5)*1.607-.6,10.04-.36,1.2,.72,S),p1=S/dy;
+    for(const[k,mv]of S==140?[[1.2,0],[1.2,1],[2.5,1]]:S==90?[[1.2,1],[2.5,0]]:[[1.2,1]]){let z=tint(q,(r,g,l)=>Math.max(0,Math.min(255,(md[0]+md[1]+md[2]-r-g-l)/3*k)));
+     if(mv){const o=cv(z.width,z.height),c=o.getContext("2d");c.fillStyle="#fff";c.fillRect(0,0,o.width,o.height);c.globalCompositeOperation="darken";for(const t of [0,.5,1])c.drawImage(z,-t*p1,-t*p1);z=o}
+     for(const ps of [7,8]){const t=(await ocr(pad(z,20),ps,"0123456789")).text.replace(/\D/g,"");if(t)V[t]=(V[t]||0)+1}}}
+   /* parecido cifra a cifra; 5, 6, 8, 9 y 3 se confunden entre sí al faltar medio trazo */
+   const G="35689",par=(a,b)=>a==b?1:G.includes(a)&&G.includes(b)?.45:"17".includes(a)&&"17".includes(b)?.5:0;
+   const nota=id=>Object.entries(V).reduce((p,[t,n])=>{let m=0;for(let d=0;d+Math.min(t.length,id.length)<=Math.max(t.length,id.length);d++){let q=0;for(let j=0;j<Math.min(t.length,id.length);j++)q+=t.length>=id.length?par(id[j],t[j+d]):par(id[j+d],t[j]);m=Math.max(m,q/Math.max(t.length,id.length))}return p+n*m*m},0);
+   const N=cer.map(id=>[id,nota(id)]).sort((a,b)=>b[1]-a[1]),tot=Object.values(V).reduce((p,n)=>p+n,0);
+   out.bl=[i,V,N];
+   if(tot&&N[0][1]>0){out.co.push(N[0][0]);if(N[0][1]<tot*.3||N[0][1]<N[1][1]*1.35)out.avisos.push("c"+i);continue}}
+  else if(mal&&cer.length==1&&dist(rgb(colores.find(c=>c[0]==cer[0])[2]),md)<3){out.co.push(cer[0]);continue}
   if(best&&best.d<40)out.co.push(best.id);else if(nn&&nn.d<14){out.co.push(nn.id);out.avisos.push("c"+i)}else if(best&&best.sc>-5){out.co.push(best.id);out.avisos.push("c"+i)}else{out.co.push("");out.avisos.push("c"+i)}}
  /* mutaciones: Mutations: ♂ n ♀ n */
  {const c=at(-4,11.2-.45,8,.9,110);const bn=tint(c,(r,g,b)=>mx(r,g,b)>150?255:0);const C=comps(bn).filter(k=>k.h>16&&k.h<90&&k.n>40);const data=px(c).data;
@@ -91,7 +104,7 @@ const leer1=async(blob,colores,iconos)=>{const bm=await createImageBitmap(blob);
   for(const [z,psm] of PR){for(const L of ((await ocr(pad(z,16),psm)).lines||[])){const w=[];for(const q of L.words){if(/^[-–—]+$/.test(q.text)||/^N[vVi]/.test(q.text))break;w.push(q)}while(w.length&&(w[0].confidence<35||!/[A-Za-z0-9]/.test(w[0].text)))w.shift();while(w.length&&w[w.length-1].confidence<35)w.pop();if(!w.length)continue;
    const t=w.map(q=>q.text).join(" ").replace(/\s*[-–—]?\s*N[vV][l1iI|].*$/,"").replace(/^[^A-Za-z0-9]+|[\s\-–—_.|°"'%]+$/g,"").replace(/(\/\S{2,})\s+\S{1,4}$/,"$1").slice(0,40);if(!/[A-Za-z0-9]{2}/.test(t))continue;const k=w.reduce((p,q)=>p+q.confidence,0)/w.length;const o=V[t]=V[t]||{n:0,c:0};o.n++;o.c+=k+(t.length>5?10:0)}}
   out.nv=Object.entries(V).sort((a,b)=>b[1].c-a[1].c).slice(0,6).map(x=>[x[0],x[1].n,Math.round(x[1].c)]);
-  out.name=nombre(Object.entries(V).map(([t,o])=>[t,o.c]));if(!out.name)out.avisos.push("n")}
+  out.name=nombre(Object.entries(V).map(([t,o])=>[t,o.c]),new Set(Object.values(KEYS).map(k=>out[k]).filter(v=>v>0)));if(!out.name)out.avisos.push("n")}
  return out};
 window.KLECTOR={leer};
 })();
