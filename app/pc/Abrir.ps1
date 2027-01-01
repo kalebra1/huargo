@@ -87,7 +87,7 @@ PasarAHuargo
 try {
   $esc = [Environment]::GetFolderPath('Desktop')
   if ($env:AYUDANTE_ESCRITORIO) { $esc = $env:AYUDANTE_ESCRITORIO }
-  $base = Join-Path $esc 'HUARGO'
+  $base = Join-Path $esc 'HUARGO'; if (-not (Test-Path -LiteralPath $base)) { $base = Join-Path $esc 'Apps creadas\HUARGO' }
   $src = Join-Path (Join-Path $base 'HUARGO PC') 'Archivos'
   $nuevo = Join-Path $src 'HUARGO.html'
   if (($src -ne $D) -and (Test-Path -LiteralPath $nuevo) -and ((Leer-Version (Join-Path $src 'version.js')) -gt (Leer-Version (Join-Path $D 'version.js')))) {
@@ -118,7 +118,7 @@ function Poner-Icono {
     $ws = New-Object -ComObject WScript.Shell
     $escr = [Environment]::GetFolderPath('Desktop')
     if ($env:AYUDANTE_ESCRITORIO) { $escr = $env:AYUDANTE_ESCRITORIO }
-    $donde = @($escr, [Environment]::GetFolderPath('Programs'), (Join-Path (Join-Path $escr 'HUARGO') 'HUARGO PC'), (Join-Path $env:APPDATA 'Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar'))
+    $donde = @($escr, [Environment]::GetFolderPath('Programs'), (Join-Path (Join-Path $escr 'HUARGO') 'HUARGO PC'), (Join-Path $escr 'Apps creadas\HUARGO\HUARGO PC'), (Join-Path $env:APPDATA 'Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar'))
     foreach ($q in $donde) { if ($q -and (Test-Path -LiteralPath $q)) { foreach ($f in @(Get-ChildItem -LiteralPath $q -Filter '*HUARGO*.lnk' -File)) {
       try { $s = $ws.CreateShortcut($f.FullName); if ($s.IconLocation -notlike ($ico + '*')) { $s.IconLocation = $ico; $s.Save(); $hay = $true } } catch { Nota ($f.FullName + ' : ' + $_.Exception.Message) }
     } } }
@@ -142,7 +142,7 @@ function Actualizar-Internet {
     $lin = [Text.Encoding]::UTF8.GetString($l) -split "`n"; $n = [long]$lin[0]
     $m = [regex]::Match([IO.File]::ReadAllText((Join-Path $D 'version.js')), '(\d+)/(\d+)/(\d+)\s+(\d+):(\d+)'); $y = [long]0
     if ($m.Success) { $y = ([long]$m.Groups[3].Value - 2025) * 100000000 + [long]($m.Groups[2].Value + $m.Groups[1].Value + $m.Groups[4].Value + $m.Groups[5].Value) }
-    $lf = Join-Path $D 'lista.txt'; if (Test-Path -LiteralPath $lf) { $z = [long](Get-Content -LiteralPath $lf -TotalCount 1); if ($z -gt $y) { $y = $z } }
+    $lf = Join-Path $D 'lista.txt'
     if ($n -le $y) { return }
     if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Recurse -Force }
     New-Item -ItemType Directory -Path $tmp -Force | Out-Null
